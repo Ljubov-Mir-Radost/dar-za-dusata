@@ -1,0 +1,375 @@
+<!doctype html>
+<html lang="mk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f7f4ed">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icon-192.svg" type="image/svg+xml">
+<title>Дар за Душата</title>
+<style>
+  :root { color-scheme: light; font: 16px/1.45 "Segoe UI", sans-serif; color: #26223a; background: #f7f4ed; }
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  main { max-width: 1250px; margin: auto; padding: clamp(18px, 4vw, 46px); }
+  h1, h2 { margin: 0; line-height: 1.15; }
+  h1 { font: 600 clamp(2rem, 5vw, 3.1rem)/1.08 Georgia, serif; margin-bottom: 24px; }
+  h2 { font-size: 1.15rem; }
+  .workspace { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 24px; align-items: start; }
+  .panel { border: 1px solid #e0dbd2; border-radius: 18px; padding: clamp(16px, 3vw, 24px); background: #fffdf9; }
+  .editor { display: grid; gap: 15px; }
+  label, summary { font-weight: 600; }
+  input:not([type=range]), textarea { display: block; width: 100%; padding: 9px 11px; margin-top: 5px; font: inherit; color: inherit; background: #fff; border: 1px solid #9991a3; border-radius: 8px; }
+  textarea { resize: vertical; min-height: 154px; }
+  .row { display: grid; grid-template-columns: 1.2fr 1fr; gap: 12px; }
+  .file { padding: 12px; border: 1px dashed #8c779f; border-radius: 10px; background: #f8f3fb; }
+  .file input { border: 0; padding: 0; background: transparent; font-size: .9rem; }
+  .file input::file-selector-button, button { color: #fff; background: #503167; border: 1px solid #503167; border-radius: 8px; padding: 8px 12px; font: inherit; font-weight: 600; cursor: pointer; }
+  .file input::file-selector-button { margin-right: 8px; }
+  button.secondary { color: #503167; background: #fff; }
+  button:disabled { opacity: .5; cursor: default; }
+  :focus-visible { outline: 3px solid #9a63c5; outline-offset: 2px; }
+  details { border-top: 1px solid #e0dbd2; padding-top: 13px; }
+  summary { cursor: pointer; }
+  .control { display: grid; grid-template-columns: 1fr auto; gap: 0 10px; margin: 12px 0; }
+  input[type=range] { grid-column: 1 / -1; width: 100%; accent-color: #694781; margin: 6px 0; }
+  output { font-variant-numeric: tabular-nums; font-weight: normal; }
+  .auto { display: flex; align-items: center; gap: 9px; margin-top: 12px; }
+  .auto input { width: 18px; height: 18px; accent-color: #694781; }
+  .preview { position: sticky; top: 14px; }
+  .preview header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; }
+  .actions { display: flex; gap: 8px; }
+  .app-header { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; }
+  #installHelp { margin: 0 0 16px; max-width: 42rem; }
+  .jump { display: none; color: #503167; font-weight: 600; }
+  .jump:focus-visible { border-radius: 3px; }
+  .stage { display: grid; place-items: center; background: #ebe6ef; border-radius: 10px; min-height: 190px; padding: 12px; }
+  canvas { display: block; width: 100%; max-height: 72vh; object-fit: contain; }
+  [hidden] { display: none !important; }
+  #empty { color: #5c5267; text-align: center; }
+  #status, #layout { margin: 0; font-size: .9rem; }
+  #layout { margin-top: 9px; color: #5c5267; }
+  @media (max-width: 780px) {
+    .workspace { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+    .preview { position: static; scroll-margin-top: 12px; }
+    .jump { display: inline-block; justify-self: start; padding-block: 7px; }
+    .editor { scroll-margin-top: 12px; }
+    .actions { flex-wrap: wrap; }
+    canvas { max-height: none; height: auto; }
+  }
+  @media (max-width: 390px) { .row { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <header class="app-header">
+    <h1>Дар за Душата</h1>
+    <button id="installApp" class="secondary" type="button" aria-controls="installHelp" aria-expanded="false" hidden>Инсталирај</button>
+  </header>
+  <p id="installHelp" hidden>Во менито на прелистувачот избери „Инсталирај апликација“ или „Додај на почетниот екран“. На iPhone отвори ја страницата во Safari и избери „Сподели“ → „Додај на почетниот екран“.</p>
+  <div class="workspace">
+    <section id="editor" class="panel editor" aria-label="Уредување">
+      <div class="file">
+        <label for="template">Шаблон за картичката</label>
+        <input id="template" type="file" accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp">
+        <p id="status" role="status"></p>
+        <label class="auto"><input id="eraseText" type="checkbox" disabled>Избриши го оригиналниот текст</label>
+      </div>
+      <div class="row">
+        <label>Наслов<input id="title" value="Дар за Душата"></label>
+        <label>Датум<input id="date" placeholder="25 Декември"></label>
+      </div>
+      <label>Поднаслов<input id="subtitle" placeholder="По желба"></label>
+      <label>Главен текст<textarea id="body" placeholder="Внеси го текстот за картичката."></textarea></label>
+      <a class="jump" href="#preview">Види ја картичката ↓</a>
+      <details open>
+        <summary>Распоред на текстот</summary>
+        <label class="auto"><input id="autoFit" type="checkbox" checked>Автоматски вклопи го текстот</label>
+        <label class="control">Ширина на текстот<output id="widthValue" for="width"></output><input id="width" type="range" min="45" max="95" value="75"></label>
+        <label class="control">Големина на буквите<output id="sizeValue" for="size"></output><input id="size" type="range" min="24" max="65" value="43"></label>
+        <label class="control">Проред<output id="spacingValue" for="spacing"></output><input id="spacing" type="range" min="95" max="160" value="105"></label>
+        <label class="control">Вертикално поместување (рачно)<output id="shiftValue" for="shift"></output><input id="shift" type="range" min="-20" max="135" value="0" disabled></label>
+        <label>Ознака под логото<input id="footer" value="Macedonian"></label>
+      </details>
+    </section>
+    <section id="preview" class="panel preview" aria-labelledby="previewTitle">
+      <header>
+        <h2 id="previewTitle">Преглед</h2>
+        <div class="actions">
+          <button id="jpeg" type="button" disabled>Зачувај JPEG</button>
+          <button id="png" class="secondary" type="button" disabled>Зачувај PNG</button>
+        </div>
+      </header>
+      <div class="stage">
+        <p id="empty">Вчитај слика за да ја видиш картичката.</p>
+        <canvas id="card" aria-label="Картичка со внесениот текст" hidden></canvas>
+      </div>
+      <p id="layout" role="status" hidden></p>
+      <a class="jump" href="#editor">Назад на уредување ↑</a>
+    </section>
+  </div>
+</main>
+<script>
+  "use strict";
+  const field = id => document.getElementById(id);
+  const canvas = field("card");
+  const context = canvas.getContext("2d");
+  const status = field("status");
+  const layout = field("layout");
+  const exportButtons = [field("jpeg"), field("png")];
+  const values = { width: "%", size: " px", spacing: "%", shift: " px" };
+  const months = "јануари февруари март април мај јуни јули август септември октомври ноември декември".split(" ");
+  let template = null;
+  let loadNumber = 0;
+  let loading = false;
+  let exporting = false;
+  let textFits = true;
+  let templateInfo = null;
+
+  function updateButtons() {
+    for (const button of exportButtons) button.disabled = !template || loading || exporting || !textFits;
+  }
+
+  function fitTitle(text, size, maxWidth) {
+    context.font = `700 ${size}px Calibri, "Segoe UI", sans-serif`;
+    const factor = Math.min(1, maxWidth / Math.max(1, context.measureText(text).width));
+    context.font = `700 ${size * factor}px Calibri, "Segoe UI", sans-serif`;
+  }
+
+  function heading(id, size, x, y, maxWidth) {
+    const text = field(id).value.trim();
+    if (!text) return;
+    fitTitle(text, size, maxWidth);
+    context.fillText(text, x, y);
+  }
+
+  function wrapParagraph(paragraph, width) {
+    const lines = [];
+    let line = "";
+    for (const word of paragraph.split(/\s+/u)) {
+      const candidate = line ? `${line} ${word}` : word;
+      if (context.measureText(candidate).width <= width) {
+        line = candidate;
+        continue;
+      }
+      if (line) lines.push(line);
+      line = "";
+      for (const letter of word) {
+        if (line && context.measureText(line + letter).width > width) {
+          lines.push(line);
+          line = "";
+        }
+        line += letter;
+      }
+    }
+    if (line) lines.push(line);
+    return lines.length ? lines : [""];
+  }
+
+  function inspectTemplate(image) {
+    const sample = document.createElement("canvas");
+    sample.width = 216;
+    sample.height = 270;
+    const scan = sample.getContext("2d", {willReadFrequently: true});
+    scan.drawImage(image, 0, 0, sample.width, sample.height);
+    const {data} = scan.getImageData(0, 0, sample.width, sample.height);
+    let rowsWithMarks = 0;
+    let rowsWithArtwork = 0;
+    let firstMarks = null;
+    let firstArtwork = null;
+    for (let y = 144; y < 221; y++) {
+      let marked = 0;
+      let run = 0;
+      let broadShape = false;
+      for (let x = 8; x < 208; x++) {
+        const offset = (y * sample.width + x) * 4;
+        const [red, green, blue, alpha] = data.subarray(offset, offset + 4);
+        const lightest = Math.max(red, green, blue);
+        const darkest = Math.min(red, green, blue);
+        if (alpha >= 210 && (lightest < 239 || lightest - darkest >= 16)) {
+          marked++;
+          run++;
+          if (run >= 12) broadShape = true;
+        } else {
+          run = 0;
+        }
+      }
+      rowsWithMarks = marked >= 4 ? rowsWithMarks + 1 : 0;
+      rowsWithArtwork = broadShape ? rowsWithArtwork + 1 : 0;
+      if (firstMarks === null && rowsWithMarks === 3) firstMarks = (y - 2) * 5;
+      if (rowsWithArtwork === 3) {
+        firstArtwork = (y - 2) * 5;
+        break;
+      }
+    }
+
+    const paper = [0, 1, 2].map(channel => {
+      const samples = [60, 85, 115, 145].flatMap(y => [8, 207].map(x => data[(y * sample.width + x) * 4 + channel]));
+      return samples.sort((a, b) => a - b)[Math.floor(samples.length / 2)];
+    });
+    return {
+      safeBottom: firstMarks === null ? 925 : firstMarks - 28,
+      cleanBottom: firstArtwork === null ? 925 : firstArtwork - 42,
+      eraseBottom: firstArtwork === null ? 940 : Math.min(firstArtwork - 24, 1000),
+      paper: `rgb(${paper.join(",")})`
+    };
+  }
+
+  function layoutBody(body, size, width, spacing, top) {
+    context.font = `700 ${size}px Calibri, "Segoe UI", sans-serif`;
+    const lines = body ? body.split(/\r?\n/u).flatMap(paragraph => wrapParagraph(paragraph.trim(), width)) : [];
+    const lineHeight = size * spacing;
+    const firstLine = context.measureText(lines[0] ?? "");
+    const lastLine = context.measureText(lines.at(-1) ?? "");
+    const start = top + (firstLine.actualBoundingBoxAscent ?? size * .82);
+    const bottom = lines.length ? start + (lines.length - 1) * lineHeight + (lastLine.actualBoundingBoxDescent ?? size * .27) : 0;
+    return { size, lines, lineHeight, start, bottom };
+  }
+
+  function fitBody(body, size, width, spacing, start, limit) {
+    let best = layoutBody(body, size, width, spacing, start);
+    if (best.bottom <= limit) return best;
+
+    best = layoutBody(body, 24, width, spacing, start);
+    let low = 25;
+    let high = size - 1;
+    while (low <= high) {
+      const middle = Math.floor((low + high) / 2);
+      const candidate = layoutBody(body, middle, width, spacing, start);
+      if (candidate.bottom <= limit) {
+        best = candidate;
+        low = middle + 1;
+      } else {
+        high = middle - 1;
+      }
+    }
+    return best;
+  }
+
+  function render() {
+    for (const [name, unit] of Object.entries(values)) field(name + "Value").value = field(name).value + unit;
+    const auto = field("autoFit").checked;
+    field("shift").disabled = auto;
+    if (!template) return;
+
+    context.resetTransform();
+    context.clearRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(template, 0, 0);
+    context.scale(canvas.width / 1080, canvas.height / 1350);
+    context.textAlign = "center";
+    context.textBaseline = "alphabetic";
+    const erase = field("eraseText").checked;
+    if (erase) {
+      context.fillStyle = templateInfo.paper;
+      context.fillRect(36, 242, 1008, templateInfo.eraseBottom - 242);
+    }
+    context.fillStyle = "#0c0c0c";
+
+    const hasSubtitle = Boolean(field("subtitle").value.trim());
+    heading("title", 62, 540, 305, 960);
+    heading("date", 46, 540, 369, 930);
+    heading("subtitle", 40, 540, 418, 930);
+    heading("footer", 39, 213, 1262, 380);
+
+    const size = field("size").valueAsNumber;
+    const width = 1080 * field("width").valueAsNumber / 100;
+    const spacing = field("spacing").valueAsNumber / 100;
+    // Reserve the date row before typing so that it cannot push the body down.
+    const top = (hasSubtitle ? 454 : 406) + (auto ? 0 : field("shift").valueAsNumber);
+    const body = field("body").value.trim();
+    const safeBottom = erase ? templateInfo.cleanBottom : templateInfo.safeBottom;
+    const { size: fittedSize, lines, lineHeight, start, bottom } = auto
+      ? fitBody(body, size, width, spacing, top, safeBottom)
+      : layoutBody(body, size, width, spacing, top);
+    context.font = `700 ${fittedSize}px Calibri, "Segoe UI", sans-serif`;
+    textFits = bottom <= (auto ? safeBottom : 1350);
+    for (const [index, line] of lines.entries()) context.fillText(line, 540, start + index * lineHeight);
+    layout.hidden = !body || (textFits && fittedSize === size && bottom <= safeBottom);
+    if (!textFits) {
+      layout.textContent = "Текстот не се вклопува во достапниот простор. Прошири го текстуалниот блок, намали го проредот или помести го текстот нагоре.";
+    } else if (fittedSize < size) {
+      layout.textContent = `Автоматска големина на буквите: ${fittedSize} px.`;
+    } else {
+      layout.textContent = "Провери дали последните редови го допираат цветот.";
+    }
+    updateButtons();
+  }
+
+  field("template").addEventListener("change", async event => {
+    const file = event.target.files[0];
+    if (!file) return;
+    const request = ++loadNumber;
+    const url = URL.createObjectURL(file);
+    loading = true;
+    status.textContent = "Се вчитува сликата…";
+    updateButtons();
+    try {
+      const image = new Image();
+      image.src = url;
+      await image.decode();
+      if (request !== loadNumber) return;
+      const info = inspectTemplate(image);
+      canvas.width = image.naturalWidth;
+      canvas.height = image.naturalHeight;
+      templateInfo = info;
+      template = image;
+      field("eraseText").checked = false;
+      field("eraseText").disabled = false;
+      field("empty").hidden = true;
+      canvas.hidden = false;
+      status.textContent = `${file.name} · ${canvas.width} × ${canvas.height}`;
+      render();
+    } catch {
+      if (request === loadNumber) status.textContent = "Сликата не се отвори. Избери PNG, JPEG или WebP.";
+    } finally {
+      URL.revokeObjectURL(url);
+      if (request === loadNumber) {
+        loading = false;
+        updateButtons();
+      }
+    }
+  });
+
+  function filename(extension) {
+    const date = field("date").value.trim().toLowerCase();
+    const match = date.match(/^(\d{1,2})\.?\s+([^\s]+)/u);
+    const month = match ? months.indexOf(match[2]) + 1 : 0;
+    const suffix = month ? `-${match[1].padStart(2, "0")}-${String(month).padStart(2, "0")}` : "";
+    return `Dar-za-Dusata${suffix}.${extension}`;
+  }
+
+  function save(extension) {
+    exporting = true;
+    updateButtons();
+    const name = filename(extension);
+    canvas.toBlob(blob => {
+      try {
+        if (!blob || blob.type !== "image/" + extension) throw new Error("Export failed");
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = name;
+        document.body.append(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 30000);
+      } catch {
+        status.textContent = "Картичката не се зачува. Обиди се повторно.";
+      } finally {
+        exporting = false;
+        updateButtons();
+      }
+    }, "image/" + extension, .96);
+  }
+
+  for (const key of ["title", "date", "subtitle", "body", "footer", ...Object.keys(values)]) {
+    field(key).addEventListener("input", render);
+  }
+  field("autoFit").addEventListener("change", render);
+  field("eraseText").addEventListener("change", render);
+  for (const button of exportButtons) button.addEventListener("click", () => save(button.id));
+  render();
+</script>
+<script src="./install.js" defer></script>
+</body>
+</html>
