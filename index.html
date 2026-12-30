@@ -76,9 +76,8 @@
         <p id="status" role="status"></p>
         <label>Распоред на шаблонот
           <select id="templateLayout">
+            <option value="janDaily" selected>Стандарден</option>
             <option value="auto">Автоматски</option>
-            <option value="jan1">1 јануари · јубилеен</option>
-            <option value="janDaily">Од 2 јануари · секојдневен</option>
             <option value="classic">Декемвриски</option>
           </select>
         </label>
@@ -87,7 +86,7 @@
       </div>
       <div class="row">
         <label>Наслов<input id="title" value="Дар за Душата"></label>
-        <label>Датум<input id="date" placeholder="25 Декември"></label>
+        <label>Датум<input id="date" placeholder="2 јануари"></label>
       </div>
       <label>Поднаслов<input id="subtitle" placeholder="По желба"></label>
       <label>Главен текст<textarea id="body" placeholder="Внеси го текстот за картичката."></textarea></label>
@@ -129,6 +128,7 @@
   const exportButtons = [field("jpeg"), field("png")];
   const values = { width: "%", size: " px", spacing: "%", shift: " px" };
   const months = "јануари февруари март април мај јуни јули август септември октомври ноември декември".split(" ");
+  const englishMonths = "January February March April May June July August September October November December".split(" ");
   let template = null;
   let loadNumber = 0;
   let loading = false;
@@ -137,8 +137,7 @@
   let templateInfo = null;
   const layouts = {
     classic: { label: "Декемвриски", title: 305, date: 369, subtitle: 418, body: 406, bodyWithSubtitle: 454, footerX: 213, footerY: 1262, footerWidth: 380 },
-    jan1: { label: "1 јануари · јубилеен", title: 235, date: 330, subtitle: 375, body: 375, bodyWithSubtitle: 418, footerX: 625, footerY: 1315, footerWidth: 254 },
-    janDaily: { label: "Од 2 јануари · секојдневен", title: 235, date: 330, subtitle: 375, body: 375, bodyWithSubtitle: 418, footerX: 864, footerY: 1315, footerWidth: 254 }
+    janDaily: { label: "Стандарден", title: 235, date: 330, subtitle: 375, body: 375, bodyWithSubtitle: 418, footerX: 864, footerY: 1315, footerWidth: 254 }
   };
 
   function detectLayout(data, width) {
@@ -155,7 +154,6 @@
     }
     // In January, the top emblem starts higher and the Brahma Kumaris logo moves right.
     if (countRed(96, 12, 120, 23, true) < 5) return "classic";
-    if (countRed(98, 232, 121, 255) > 28) return "jan1";
     if (countRed(146, 232, 171, 255) > 28) return "janDaily";
     return "classic";
   }
@@ -378,10 +376,17 @@
 
   function filename(extension) {
     const date = field("date").value.trim().toLowerCase();
-    const match = date.match(/^(\d{1,2})\.?\s+([^\s]+)/u);
-    const month = match ? months.indexOf(match[2]) + 1 : 0;
-    const suffix = month ? `-${match[1].padStart(2, "0")}-${String(month).padStart(2, "0")}` : "";
-    return `Dar-za-Dusata${suffix}.${extension}`;
+    const match = date.match(/^(\d{1,2})\.?\s+(\p{L}+)(?:\s+(\d{4})\.?)?$/u);
+    if (match) {
+      const day = Number(match[1]);
+      const monthIndex = months.indexOf(match[2]);
+      const month = englishMonths[monthIndex] ?? englishMonths.find(name => name.toLowerCase() === match[2]);
+      if (day >= 1 && day <= 31 && month) {
+        const year = match[3] ? " " + match[3] : "";
+        return `${day} ${month}${year}.${extension}`;
+      }
+    }
+    return `Dar-za-Dusata.${extension}`;
   }
 
   function save(extension) {
