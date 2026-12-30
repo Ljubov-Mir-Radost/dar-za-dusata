@@ -19,7 +19,7 @@
   .panel { border: 1px solid #e0dbd2; border-radius: 18px; padding: clamp(16px, 3vw, 24px); background: #fffdf9; }
   .editor { display: grid; gap: 15px; }
   label, summary { font-weight: 600; }
-  input:not([type=range]), textarea { display: block; width: 100%; padding: 9px 11px; margin-top: 5px; font: inherit; color: inherit; background: #fff; border: 1px solid #9991a3; border-radius: 8px; }
+  input:not([type=range]), textarea, select { display: block; width: 100%; padding: 9px 11px; margin-top: 5px; font: inherit; color: inherit; background: #fff; border: 1px solid #9991a3; border-radius: 8px; }
   textarea { resize: vertical; min-height: 154px; }
   .row { display: grid; grid-template-columns: 1.2fr 1fr; gap: 12px; }
   .file { padding: 12px; border: 1px dashed #8c779f; border-radius: 10px; background: #f8f3fb; }
@@ -47,7 +47,8 @@
   canvas { display: block; width: 100%; max-height: 72vh; object-fit: contain; }
   [hidden] { display: none !important; }
   #empty { color: #5c5267; text-align: center; }
-  #status, #layout { margin: 0; font-size: .9rem; }
+  #status, #layout, #detectedLayout { margin: 0; font-size: .9rem; }
+  #detectedLayout { margin-top: 5px; color: #5c5267; }
   #layout { margin-top: 9px; color: #5c5267; }
   @media (max-width: 780px) {
     .workspace { grid-template-columns: minmax(0, 1fr); gap: 14px; }
@@ -73,6 +74,15 @@
         <label for="template">Шаблон за картичката</label>
         <input id="template" type="file" accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp">
         <p id="status" role="status"></p>
+        <label>Распоред на шаблонот
+          <select id="templateLayout">
+            <option value="auto">Автоматски</option>
+            <option value="jan1">1 јануари · јубилеен</option>
+            <option value="janDaily">Од 2 јануари · секојдневен</option>
+            <option value="classic">Декемвриски</option>
+          </select>
+        </label>
+        <p id="detectedLayout" hidden></p>
         <label class="auto"><input id="eraseText" type="checkbox" disabled>Избриши го оригиналниот текст</label>
       </div>
       <div class="row">
@@ -125,6 +135,30 @@
   let exporting = false;
   let textFits = true;
   let templateInfo = null;
+  const layouts = {
+    classic: { label: "Декемвриски", title: 305, date: 369, subtitle: 418, body: 406, bodyWithSubtitle: 454, footerX: 213, footerY: 1262, footerWidth: 380 },
+    jan1: { label: "1 јануари · јубилеен", title: 235, date: 330, subtitle: 375, body: 375, bodyWithSubtitle: 418, footerX: 625, footerY: 1315, footerWidth: 254 },
+    janDaily: { label: "Од 2 јануари · секојдневен", title: 235, date: 330, subtitle: 375, body: 375, bodyWithSubtitle: 418, footerX: 864, footerY: 1315, footerWidth: 254 }
+  };
+
+  function detectLayout(data, width) {
+    function countRed(x0, y0, x1, y1, saturated = false) {
+      let count = 0;
+      for (let y = y0; y < y1; y++) {
+        for (let x = x0; x < x1; x++) {
+          const i = (y * width + x) * 4;
+          const r = data[i], g = data[i + 1], b = data[i + 2];
+          if (data[i + 3] > 210 && r > 125 && r - g > (saturated ? 65 : 35) && r - b > 30) count++;
+        }
+      }
+      return count;
+    }
+    // In January, the top emblem starts higher and the Brahma Kumaris logo moves right.
+    if (countRed(96, 12, 120, 23, true) < 5) return "classic";
+    if (countRed(98, 232, 121, 255) > 28) return "jan1";
+    if (countRed(146, 232, 171, 255) > 28) return "janDaily";
+    return "classic";
+  }
 
   function updateButtons() {
     for (const button of exportButtons) button.disabled = !template || loading || exporting || !textFits;
@@ -208,6 +242,7 @@
       return samples.sort((a, b) => a - b)[Math.floor(samples.length / 2)];
     });
     return {
+      layout: detectLayout(data, sample.width),
       safeBottom: firstMarks === null ? 925 : firstMarks - 28,
       cleanBottom: firstArtwork === null ? 925 : firstArtwork - 42,
       eraseBottom: firstArtwork === null ? 940 : Math.min(firstArtwork - 24, 1000),
@@ -258,26 +293,37 @@
     context.scale(canvas.width / 1080, canvas.height / 1350);
     context.textAlign = "center";
     context.textBaseline = "alphabetic";
+    const requestedLayout = field("templateLayout").value;
+    const selectedLayout = requestedLayout === "auto" ? templateInfo.layout : requestedLayout;
+    const geometry = layouts[selectedLayout];
+    const january = selectedLayout !== "classic";
+    const detected = field("detectedLayout");
+    detected.hidden = requestedLayout !== "auto";
+    detected.textContent = "Препознаен распоред: " + geometry.label;
     const erase = field("eraseText").checked;
     if (erase) {
       context.fillStyle = templateInfo.paper;
-      context.fillRect(36, 242, 1008, templateInfo.eraseBottom - 242);
+      // The January heading begins immediately below the top emblem. The bottom
+      // of this region stays above the flower and both footer marks.
+      const eraseTop = january ? 161 : 242;
+      const eraseBottom = january ? 1050 : templateInfo.eraseBottom;
+      context.fillRect(36, eraseTop, 1008, eraseBottom - eraseTop);
     }
     context.fillStyle = "#0c0c0c";
 
     const hasSubtitle = Boolean(field("subtitle").value.trim());
-    heading("title", 62, 540, 305, 960);
-    heading("date", 46, 540, 369, 930);
-    heading("subtitle", 40, 540, 418, 930);
-    heading("footer", 39, 213, 1262, 380);
+    heading("title", 62, 540, geometry.title, 960);
+    heading("date", 46, 540, geometry.date, 930);
+    heading("subtitle", 40, 540, geometry.subtitle, 930);
+    heading("footer", january ? 34 : 39, geometry.footerX, geometry.footerY, geometry.footerWidth);
 
     const size = field("size").valueAsNumber;
     const width = 1080 * field("width").valueAsNumber / 100;
     const spacing = field("spacing").valueAsNumber / 100;
     // Reserve the date row before typing so that it cannot push the body down.
-    const top = (hasSubtitle ? 454 : 406) + (auto ? 0 : field("shift").valueAsNumber);
+    const top = (hasSubtitle ? geometry.bodyWithSubtitle : geometry.body) + (auto ? 0 : field("shift").valueAsNumber);
     const body = field("body").value.trim();
-    const safeBottom = erase ? templateInfo.cleanBottom : templateInfo.safeBottom;
+    const safeBottom = january ? 1035 : erase ? templateInfo.cleanBottom : templateInfo.safeBottom;
     const { size: fittedSize, lines, lineHeight, start, bottom } = auto
       ? fitBody(body, size, width, spacing, top, safeBottom)
       : layoutBody(body, size, width, spacing, top);
@@ -367,6 +413,7 @@
   }
   field("autoFit").addEventListener("change", render);
   field("eraseText").addEventListener("change", render);
+  field("templateLayout").addEventListener("change", render);
   for (const button of exportButtons) button.addEventListener("click", () => save(button.id));
   render();
 </script>
