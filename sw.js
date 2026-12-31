@@ -2,7 +2,7 @@
 
 const base = new URL(self.registration.scope);
 const cachePrefix = "dar-za-dusata:" + base.pathname + ":";
-const appCache = cachePrefix + "v3";
+const appCache = cachePrefix + "v4";
 const home = new URL("./index.html", base).href;
 const shell = ["./index.html", "./install.js", "./manifest.webmanifest", "./icon-192.svg", "./icon-512.svg"]
   .map(path => new URL(path, base).href);
